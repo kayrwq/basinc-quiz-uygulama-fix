@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Basınç Quiz</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Exo+2:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --card: #111827;
+    --border: #1e293b;
+    --solid: #f97316;
+    --liquid: #38bdf8;
+    --gas: #a78bfa;
+    --correct: #22c55e;
+    --wrong: #ef4444;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Exo 2', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 80% 50% at 20% 20%, rgba(249,115,22,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 60% at 80% 80%, rgba(56,189,248,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 50% at 50% 50%, rgba(167,139,250,0.05) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+    animation: fadeDown 0.6s ease;
+  }
+
+  .header h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(22px, 5vw, 38px);
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--solid), var(--liquid), var(--gas));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .header p {
+    color: var(--muted);
+    margin-top: 6px;
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+
+  /* Category tabs */
+  .tabs {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+
+  .tab {
+    padding: 8px 20px;
+    border-radius: 99px;
+    border: 2px solid transparent;
+    background: var(--card);
+    color: var(--muted);
+    font-family: 'Exo 2', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.25s;
+    letter-spacing: 0.5px;
+  }
+
+  .tab:hover { transform: translateY(-2px); }
+
+  .tab.solid.active  { border-color: var(--solid);  color: var(--solid);  box-shadow: 0 0 16px rgba(249,115,22,0.3); }
+  .tab.liquid.active { border-color: var(--liquid); color: var(--liquid); box-shadow: 0 0 16px rgba(56,189,248,0.3); }
+  .tab.gas.active    { border-color: var(--gas);    color: var(--gas);    box-shadow: 0 0 16px rgba(167,139,250,0.3); }
+  .tab.all.active    { border-color: #fff; color: #fff; box-shadow: 0 0 16px rgba(255,255,255,0.15); }
+
+  /* Progress */
+  .progress-wrap {
+    background: var(--border);
+    border-radius: 99px;
+    height: 6px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--solid), var(--liquid), var(--gas));
+    transition: width 0.5s ease;
+  }
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  /* Score */
+  .score-row {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+
+  .score-box {
+    text-align: center;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 20px;
+  }
+
+  .score-box .num {
+    font-family: 'Orbitron', monospace;
+    font-size: 24px;
+    font-weight: 900;
+  }
+
+  .score-box .lbl { font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  .score-box.correct .num { color: var(--correct); }
+  .score-box.wrong .num   { color: var(--wrong); }
+
+  /* Question card */
+  .question-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.4s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .question-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+
+  .question-card.solid::before  { background: linear-gradient(90deg, var(--solid), transparent); }
+  .question-card.liquid::before { background: linear-gradient(90deg, var(--liquid), transparent); }
+  .question-card.gas::before    { background: linear-gradient(90deg, var(--gas), transparent); }
+
+  .q-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+
+  .q-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 99px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .q-badge.solid  { background: rgba(249,115,22,0.15); color: var(--solid); }
+  .q-badge.liquid { background: rgba(56,189,248,0.15);  color: var(--liquid); }
+  .q-badge.gas    { background: rgba(167,139,250,0.15); color: var(--gas); }
+
+  .q-num { color: var(--muted); font-size: 13px; }
+
+  /* Visual canvas */
+  .q-visual {
+    width: 100%;
+    height: 160px;
+    border-radius: 12px;
+    margin-bottom: 18px;
+    border: 1px solid var(--border);
+    display: block;
+  }
+
+  .q-text {
+    font-size: clamp(14px, 2.5vw, 16px);
+    line-height: 1.6;
+    margin-bottom: 20px;
+    color: var(--text);
+  }
+
+  /* Options */
+  .options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  @media (max-width: 480px) {
+    .options { grid-template-columns: 1fr; }
+  }
+
+  .option-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1.5px solid var(--border);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .option-btn:hover:not(:disabled) {
+    border-color: rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.08);
+    transform: translateY(-2px);
+  }
+
+  .option-btn.correct {
+    border-color: var(--correct);
+    background: rgba(34,197,94,0.15);
+    color: var(--correct);
+  }
+
+  .option-btn.wrong {
+    border-color: var(--wrong);
+    background: rgba(239,68,68,0.15);
+    color: var(--wrong);
+  }
+
+  .option-btn:disabled { cursor: not-allowed; }
+
+  /* Feedback */
+  .feedback {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    display: none;
+    animation: fadeUp 0.3s ease;
+  }
+
+  .feedback.correct { background: rgba(34,197,94,0.15); border: 1px solid rgba(34,197,94,0.3); color: var(--correct); display: block; }
+  .feedback.wrong   { background: rgba(239,68,68,0.15);  border: 1px solid rgba(239,68,68,0.3);  color: var(--wrong);   display: block; }
+
+  /* Nav buttons */
+  .nav-row {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 24px;
+    flex-wrap: wrap;
+  }
+
+  .nav-btn {
+    padding: 12px 32px;
+    border-radius: 12px;
+    border: none;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s;
+    letter-spacing: 0.5px;
+  }
+
+  .nav-btn.next {
+    background: linear-gradient(135deg, var(--solid), #ea580c);
+    color: #fff;
+  }
+
+  .nav-btn.next.liquid { background: linear-gradient(135deg, var(--liquid), #0ea5e9); }
+  .nav-btn.next.gas    { background: linear-gradient(135deg, var(--gas), #7c3aed); }
+
+  .nav-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+
+  .nav-btn.secondary {
+    background: var(--card);
+    border: 1.5px solid var(--border);
+    color: var(--muted);
+  }
+
+  /* Result screen */
+  .result-screen {
+    display: none;
+    text-align: center;
+    animation: fadeUp 0.6s ease;
+    padding: 20px 0;
+  }
+
+  .result-screen.show { display: block; }
+
+  .result-emoji {
+    font-size: 72px;
+    margin-bottom: 16px;
+    animation: bounce 1s ease infinite alternate;
+  }
+
+  .result-title {
+    font-family: 'Orbitron', monospace;
+    font-size: clamp(20px, 4vw, 32px);
+    font-weight: 900;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--solid), var(--liquid), var(--gas));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .result-sub { color: var(--muted); margin-bottom: 32px; }
+
+  .result-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 32px;
+    max-width: 400px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .result-stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 10px;
+  }
+
+  .result-stat .big {
+    font-family: 'Orbitron', monospace;
+    font-size: 28px;
+    font-weight: 900;
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .result-stat .sm { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .result-stat:nth-child(1) .big { color: var(--correct); }
+  .result-stat:nth-child(2) .big { color: var(--wrong); }
+  .result-stat:nth-child(3) .big { color: var(--liquid); }
+
+  .restart-btn {
+    padding: 14px 40px;
+    background: linear-gradient(135deg, var(--solid), var(--liquid));
+    color: #fff;
+    border: none;
+    border-radius: 14px;
+    font-family: 'Exo 2', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s;
+    letter-spacing: 1px;
+  }
+
+  .restart-btn:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(249,115,22,0.3); }
+
+  /* Category breakdown */
+  .cat-breakdown {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .cat-stat {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .cat-stat .cat-name { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+
+  /* Quiz area */
+  #quiz-area { display: block; }
+
+  /* Animations */
+  @keyframes fadeDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeUp   { from { opacity: 0; transform: translateY(20px);  } to { opacity: 1; transform: translateY(0); } }
+  @keyframes bounce   { from { transform: scale(1); } to { transform: scale(1.1); } }
+
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>⚡ Basınç Quiz</h1>
+    <p>9. Sınıf Fen Bilimleri · 30 Soru · Katı · Sıvı · Gaz</p>
+    <p style="margin-top:10px; font-style:italic; font-size:13px; color:#64748b; letter-spacing:0.5px;">"Hayatta en hakiki mürşit ilimdir, fendir." — Atatürk</p>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab all active"    onclick="filterCategory('all')">Tümü</button>
+    <button class="tab solid"  onclick="filterCategory('solid')">🪨 Katı</button>
+    <button class="tab liquid" onclick="filterCategory('liquid')">💧 Sıvı</button>
+    <button class="tab gas"    onclick="filterCategory('gas')">💨 Gaz</button>
+  </div>
+
+  <!-- Student info -->
+  <div style="text-align:center; margin-bottom:18px;">
+    <span style="font-family:'Exo 2',sans-serif; font-size:13px; background:rgba(167,139,250,0.1); border:1px solid rgba(167,139,250,0.3); border-radius:99px; padding:5px 16px; color:#a78bfa; font-weight:700; letter-spacing:1px;">Kayra Erdem &nbsp;·&nbsp; 9/B &nbsp;·&nbsp; No: 749</span>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-wrap"><div class="progress-bar" id="progressBar" style="width:0%"></div></div>
+  <div class="progress-label">
+    <span id="progressText">Soru 1 / 30</span>
+    <span id="progressPct">0%</span>
+  </div>
+
+  <!-- Scores -->
+  <div class="score-row">
+    <div class="score-box correct"><div class="num" id="scoreCorrect">0</div><div class="lbl">Doğru</div></div>
+    <div class="score-box wrong">  <div class="num" id="scoreWrong">0</div>  <div class="lbl">Yanlış</div></div>
+  </div>
+
+  <!-- Quiz -->
+  <div id="quiz-area">
+    <div class="question-card" id="qCard">
+      <div class="q-meta">
+        <span class="q-badge" id="qBadge">Katı</span>
+        <span class="q-num" id="qNum">Soru 1</span>
+      </div>
+      <canvas class="q-visual" id="qCanvas" width="800" height="320"></canvas>
+      <p class="q-text" id="qText"></p>
+      <div class="options" id="optionsWrap"></div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+
+    <div class="nav-row">
+      <button class="nav-btn secondary" onclick="prevQ()">← Önceki</button>
+      <button class="nav-btn next" id="nextBtn" onclick="nextQ()">Sonraki →</button>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-screen" id="resultScreen">
+    <div class="result-emoji" id="resultEmoji">🏆</div>
+    <div class="result-title" id="resultTitle">Tebrikler!</div>
+    <p class="result-sub" id="resultSub">Quiz tamamlandı!</p>
+    <div class="result-stats">
+      <div class="result-stat"><span class="big" id="rCorrect">0</span><span class="sm">Doğru</span></div>
+      <div class="result-stat"><span class="big" id="rWrong">0</span><span class="sm">Yanlış</span></div>
+      <div class="result-stat"><span class="big" id="rPct">0%</span><span class="sm">Başarı</span></div>
+    </div>
+    <div class="cat-breakdown" id="catBreakdown"></div>
+    <button class="restart-btn" onclick="restart()">🔄 Tekrar Oyna</button>
+  </div>
+
+</div>
+
+<script>
+const questions = [
+  // ─── KATI ───────────────────────────────────────────────
+  {
+    cat: 'solid', badge: '🪨 Katı',
+    text: 'Agirliği 600 N olan bir kişi 300 cm² taban alanlı ayakkabılarla yerde durmaktadır. Kişinin yere uyguladığı basınç kaç Pa?',
+    options: ['2000 Pa', '20000 Pa', '200 Pa', '200000 Pa'],
+    answer: 1,
+    explain: 'P = G/A = 600 / (300/10000) = 600 / 0.03 = 20000 Pa',
+    draw: drawPerson
+  },
+  {
+    cat: 'solid', badge: '🪨 Katı',
+    text: 'Agirliği 200 N olan bir masa 4 ayak üzerinde durmaktadır. Her ayağının taban alanı 25 cm² ise masanın yere uyguladığı basınç kaç Pa?',
+    options: ['20000 Pa', '2000 Pa', '50000 Pa', '8000 Pa'],
+    answer: 0,
+    explain: 'A toplam = 4 x 25 = 100 cm² → P = 200 / 0.01 = 20000 Pa',
+    draw: drawTable
+  },
+  {
+    cat: 'solid', badge: '🪨 Katı',
+    text: 'Agirliği 1200 N olan bir dolap 6 m² taban alanına sahiptir. Yere uyguladığı basınç kaç Pa?',
+    options: ['7200 Pa', '200 Pa', '600 Pa', '1200 Pa'],
+    answer: 1,
+    explain: 'P = G/A = 1200 / 6 = 200 Pa',
+    draw: drawWardrobe
+  },
+  {
+    cat: 'solid', badge: '🪨 Katı',
+    text: 'Agirliği 400000 N olan köprü 4 ayak üzerinde durmaktadır. Her ayağın alanı 2 m². Zemine uygulanan basınç kaç Pa?',
+    options: ['100000 Pa', '25000 Pa', '50000 Pa', '200000 Pa'],
+    answer: 2,
+    explain: 'Her ayak: 400000/4 = 100000 N → P = 100000/2 = 50000 Pa',
+    draw: drawBridge
+  },
+  {
+    cat: 'solid', badge: '🪨 Katı',
+    text: 'Agirliği 100 N olan bir kesici aletin bicak alanı 5 cm² ise oluşan basınç kaç Pa?',
+    options: ['500 Pa', '2000 Pa', '200000 Pa', '20000 Pa'],
+    answer: 2,
+    explain: 'A = 5 cm² = 0.0005 m² → P = 100 / 0.0005 = 200000 Pa',
+    draw: drawKnife
+  },
+  {
+    cat: 'solid', badge: '🪨 Katı',
+    text: 'Agirliği 3000 N olan araba 4 tekerlek üzerinde durmaktadır. Her tekerleğin alanı 150 cm² ise basınç kaç Pa?',
+    options: ['50000 Pa', '5000 Pa', '20000 Pa', '75000 Pa'],
+    answer: 0,
+    explain: 'Her tekerlek: 3000/4 = 750 N → A = 150 cm² = 0.015 m² → P = 50000 Pa',
+    draw: drawCar
+  },
+  {
+    cat: 'solid', badge: '🪨 Katı',
+    text: 'Agirliği 700 N olan kişi 2800 cm² kar ayakkabısı ile kara basmaktadır. Uygulanan basınç kaç Pa?',
+    options: ['250 Pa', '2500 Pa', '25000 Pa', '5000 Pa'],
+    answer: 1,
+    explain: 'A = 2800 cm² = 0.28 m² → P = 700 / 0.28 = 2500 Pa',
+    draw: drawSnowShoe
+  },
+  {
+    cat: 'solid', badge: '🪨 Katı',
+    text: 'Agirliği 150 N olan cisim, agirliği 50 N ve taban alanı 50 cm² olan kutu üzerine konulmuştur. Zemine uygulanan basınç kaç Pa?',
+    options: ['3000 Pa', '40000 Pa', '4000 Pa', '10000 Pa'],
+    answer: 1,
+    explain: 'G = 150+50 = 200 N → A = 0.005 m² → P = 200/0.005 = 40000 Pa',
+    draw: drawBox
+  },
+  {
+    cat: 'solid', badge: '🪨 Katı',
+    text: 'Bir çivinin uç alanı 2 mm² ve agirliği 800 N ise duvara uyguladığı basınç kaç Pa?',
+    options: ['400000 Pa', '4000000 Pa', '400000000 Pa', '40000 Pa'],
+    answer: 2,
+    explain: 'A = 2 mm² = 0.000002 m² → P = 800/0.000002 = 400000000 Pa',
+    draw: drawNail
+  },
+  {
+    cat: 'solid', badge: '🪨 Katı',
+    text: 'Agirliği 500 N olan cisim 50 m² yüzeye basmaktadır. Basınç kaç Pa?',
+    options: ['100 Pa', '10 Pa', '25000 Pa', '1000 Pa'],
+    answer: 1,
+    explain: 'P = G/A = 500 / 50 = 10 Pa',
+    draw: drawBlock
+  },
+
+  // ─── SIVI ───────────────────────────────────────────────
+  {
+    cat: 'liquid', badge: '💧 Sıvı',
+    text: 'Su dolu bir kabın tabanı yüzeyden 4 m derinliktedir. Tabana etki eden su basıncı kaç Pa? (d=1000 kg/m³, g=10)',
+    options: ['4000 Pa', '40000 Pa', '400 Pa', '400000 Pa'],
+    answer: 1,
+    explain: 'P = d x g x h = 1000 x 10 x 4 = 40000 Pa',
+    draw: drawTank
+  },
+  {
+    cat: 'liquid', badge: '💧 Sıvı',
+    text: 'Yogunluğu 800 kg/m³ olan sıvının 5 m derinliğindeki basınç kaç Pa? (g=10)',
+    options: ['4000 Pa', '40000 Pa', '800 Pa', '8000 Pa'],
+    answer: 1,
+    explain: 'P = 800 x 10 x 5 = 40000 Pa',
+    draw: drawFluidTank
+  },
+  {
+    cat: 'liquid', badge: '💧 Sıvı',
+    text: 'Dalgıc denizin 30 m derinligine inmektedir. Üzerine etki eden su basıncı kaç Pa? (d=1025, g=10)',
+    options: ['30750 Pa', '307500 Pa', '3075000 Pa', '3075 Pa'],
+    answer: 1,
+    explain: 'P = 1025 x 10 x 30 = 307500 Pa',
+    draw: drawDiver
+  },
+  {
+    cat: 'liquid', badge: '💧 Sıvı',
+    text: 'Cıva dolu kapta tabandan 20 cm yükseklikte basınç kaç Pa? (d=13600, g=10)',
+    options: ['272 Pa', '27200 Pa', '2720 Pa', '272000 Pa'],
+    answer: 1,
+    explain: 'h = 0.20 m → P = 13600 x 10 x 0.20 = 27200 Pa',
+    draw: drawMercury
+  },
+  {
+    cat: 'liquid', badge: '💧 Sıvı',
+    text: 'Su deposunun tabanı yüzeyden 8 m aşagıdadır. Tabana etki eden basınç kaç Pa? (d=1000, g=10)',
+    options: ['8000 Pa', '800 Pa', '80000 Pa', '800000 Pa'],
+    answer: 2,
+    explain: 'P = 1000 x 10 x 8 = 80000 Pa',
+    draw: drawWaterTower
+  },
+  {
+    cat: 'liquid', badge: '💧 Sıvı',
+    text: 'Yogunluğu 900 kg/m³ olan zeytinyagı 10 m yüksekligindeki kapta bulunmaktadır. Taban basıncı kaç Pa? (g=10)',
+    options: ['9000 Pa', '90000 Pa', '900 Pa', '900000 Pa'],
+    answer: 1,
+    explain: 'P = 900 x 10 x 10 = 90000 Pa',
+    draw: drawOilTank
+  },
+  {
+    cat: 'liquid', badge: '💧 Sıvı',
+    text: 'Akvaryumun tabanı su yüzeyinden 60 cm derinliktedir. Taban basıncı kaç Pa? (d=1000, g=10)',
+    options: ['600 Pa', '6000 Pa', '60000 Pa', '60 Pa'],
+    answer: 1,
+    explain: 'h = 0.60 m → P = 1000 x 10 x 0.60 = 6000 Pa',
+    draw: drawAquarium
+  },
+  {
+    cat: 'liquid', badge: '💧 Sıvı',
+    text: 'Deniz suyunun yogunlugu 1030 kg/m³. 100 m derinlikteki basınç kaç Pa? (g=10)',
+    options: ['103000 Pa', '1030000 Pa', '10300 Pa', '10300000 Pa'],
+    answer: 1,
+    explain: 'P = 1030 x 10 x 100 = 1030000 Pa',
+    draw: drawDeepSea
+  },
+  {
+    cat: 'liquid', badge: '💧 Sıvı',
+    text: 'Alkol dolu kapta 25 cm derinlikteki basınç kaç Pa? (d=800, g=10)',
+    options: ['200 Pa', '2000 Pa', '20000 Pa', '200000 Pa'],
+    answer: 1,
+    explain: 'h = 0.25 m → P = 800 x 10 x 0.25 = 2000 Pa',
+    draw: drawAlcohol
+  },
+  {
+    cat: 'liquid', badge: '💧 Sıvı',
+    text: 'Baraj gölünün tabanı yüzeyden 50 m asagıdadır. Taban basıncı kaç Pa? (d=1000, g=10)',
+    options: ['5000 Pa', '50000 Pa', '500000 Pa', '5000000 Pa'],
+    answer: 2,
+    explain: 'P = 1000 x 10 x 50 = 500000 Pa',
+    draw: drawDam
+  },
+
+  // ─── GAZ (Açık Hava Basıncı) ────────────────────────────
+  {
+    cat: 'gas', badge: '💨 Gaz',
+    text: 'Açık hava basıncı deniz seviyesinde kaç cmHg kabul edilir?',
+    options: ['56 cmHg', '76 cmHg', '96 cmHg', '106 cmHg'],
+    answer: 1,
+    explain: 'Deniz seviyesinde açık hava basıncı 76 cmHg olarak kabul edilir.',
+    draw: drawOpenAir
+  },
+  {
+    cat: 'gas', badge: '💨 Gaz',
+    text: 'Yüksek bir daga çıkıldıgında açık hava basıncı ne olur?',
+    options: ['Artar', 'Azalır', 'Değismez', 'Önce artar sonra azalır'],
+    answer: 1,
+    explain: 'Yükseldikce üstümüzdeki hava miktarı azalır, dolayısıyla basınç azalır.',
+    draw: drawMountain
+  },
+  {
+    cat: 'gas', badge: '💨 Gaz',
+    text: 'Torricelli deneyi hangi amaçla yapılmıstır?',
+    options: ['Sıvı basıncını ölçmek', 'Açık hava basıncını ölçmek', 'Sıcaklıgı ölçmek', 'Gazların agırlıgını bulmak'],
+    answer: 1,
+    explain: 'Torricelli deneyi, cıvalı cam tüp kullanarak açık hava basıncını ölçmek için yapılmıstır.',
+    draw: drawTorricelli
+  },
+  {
+    cat: 'gas', badge: '💨 Gaz',
+    text: 'Torricelli deneyinde cıva yerine daha hafif bir sıvı (örnegin yag) kullanılsaydı sıvı sütunu ne olurdu?',
+    options: ['Daha kısa olurdu', 'Aynı kalırdı', 'Daha uzun olurdu', 'Sıvı tüpü doldururdu'],
+    answer: 2,
+    explain: 'Sıvı ne kadar hafif olursa basıncı dengelemek için sütun o kadar uzun olmalıdır. Cıva agır oldugu için 76 cm yeterlidir.',
+    draw: drawOilTorricelli
+  },
+  {
+    cat: 'gas', badge: '💨 Gaz',
+    text: 'Açık hava basıncı neyin agırlıgından kaynaklanır?',
+    options: ['Bulutların agırlıgı', 'Havanın agırlıgı', 'Günesin ısısı', 'Dünyanın dönüsü'],
+    answer: 1,
+    explain: 'Atmosferdeki hava tabakasının agırlıgı yüzeye basınç uygular, buna açık hava basıncı denir.',
+    draw: drawAtmosphere
+  },
+  {
+    cat: 'gas', badge: '💨 Gaz',
+    text: 'Denizin dibine inildikçe basınç ne olur?',
+    options: ['Azalır', 'Degismez', 'Artar', 'Önce azalır sonra artar'],
+    answer: 2,
+    explain: 'Derinlestikce üstündeki su miktarı artar, dolayısıyla basınç artar.',
+    draw: drawDeepPressure
+  },
+  {
+    cat: 'gas', badge: '💨 Gaz',
+    text: 'Torricelli deneyinde tüpün üst kısmında ne bulunur?',
+    options: ['Hava', 'Su buharı', 'Vakum (bosluğu)', 'Cıva buharı'],
+    answer: 2,
+    explain: 'Tüpün üst kısmında vakum vardır, yani hava bulunmaz. Cıvayı tutan sadece açık hava basıncıdır.',
+    draw: drawVacuum
+  },
+  {
+    cat: 'gas', badge: '💨 Gaz',
+    text: 'Açık hava basıncını ölçen alete ne denir?',
+    options: ['Termometre', 'Barometre', 'Dinamometre', 'Manometre'],
+    answer: 1,
+    explain: 'Açık hava basıncını ölçen alete barometre denir. Cıvalı barometre Torricelli tarafından icat edilmistir.',
+    draw: drawBarometer
+  },
+  {
+    cat: 'gas', badge: '💨 Gaz',
+    text: 'Hava basıncı hangi yönde etki eder?',
+    options: ['Sadece asagı', 'Sadece yukari', 'Her yöne esit', 'Sadece yana'],
+    answer: 2,
+    explain: 'Hava basıncı sıvı basıncında oldugu gibi her yöne esit sekilde etki eder.',
+    draw: drawOpenAir
+  },
+  {
+    cat: 'gas', badge: '💨 Gaz',
+    text: 'Aynı deneyi cıva yerine su ile yapsaydık, su sütununun yüksekligi cıva sütunundan nasıl olurdu?',
+    options: ['Daha kısa olurdu', 'Esit olurdu', 'Daha uzun olurdu', 'Su yükselmezdi'],
+    answer: 2,
+    explain: 'Su cıvadan çok daha hafiftir. Aynı basıncı dengelemek için çok daha uzun bir su sütunu gerekir (yaklasık 10 metre).',
+    draw: drawWaterVsMercury
+  },
+];
+
+// ── State ──────────────────────────────────────────────────
+let currentQ = 0;
+let answers = new Array(questions.length).fill(null);
+let filtered = [...questions.map((_,i)=>i)];
+let correct = 0, wrong = 0;
+let currentFilter = 'all';
+
+// ── Draw helpers ──────────────────────────────────────────
+function ctx(canvasId) {
+  const c = document.getElementById(canvasId);
+  c.width = c.offsetWidth * devicePixelRatio || 800;
+  c.height = 160 * devicePixelRatio || 320;
+  const cx = c.getContext('2d');
+  cx.scale(devicePixelRatio||1, devicePixelRatio||1);
+  const W = c.offsetWidth || 400, H = 160;
+  cx.clearRect(0,0,W,H);
+  return {cx, W, H};
+}
+
+function drawPerson(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  // ground
+  cx.fillStyle = '#334155'; cx.fillRect(0,H-20,W,20);
+  // shoes
+  cx.fillStyle = '#f97316';
+  cx.fillRect(W/2-60,H-30,50,12); cx.fillRect(W/2+10,H-30,50,12);
+  // body
+  cx.fillStyle = '#94a3b8';
+  cx.fillRect(W/2-20,H-110,40,75);
+  // head
+  cx.fillStyle = '#fbbf24';
+  cx.beginPath(); cx.arc(W/2,H-120,18,0,Math.PI*2); cx.fill();
+  // label
+  cx.fillStyle = '#f97316'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('G = 600 N', W/2-36, 20);
+  cx.fillStyle = '#38bdf8'; cx.font = '12px Exo 2';
+  cx.fillText('A = 300 cm²', W/2-40, 38);
+}
+
+function drawTable(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#92400e'; cx.fillRect(W/2-80,H-70,160,14);
+  ['left','right'].forEach((s,i)=>{
+    const x = W/2 - 70 + i*120;
+    cx.fillStyle = '#78350f';
+    cx.fillRect(x,H-56,12,40); cx.fillRect(x+28,H-56,12,40);
+  });
+  cx.fillStyle = '#f97316'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('G = 200 N  |  4 ayak  |  A = 25 cm²/ayak', W/2-110, 24);
+}
+
+function drawWardrobe(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#44403c'; cx.fillRect(W/2-50,H-120,100,110);
+  cx.fillStyle = '#57534e'; cx.fillRect(W/2-50,H-120,100,4);
+  cx.fillStyle = '#d6d3d1'; cx.fillRect(W/2-2,H-70,4,16);
+  cx.fillStyle = '#f97316'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('G = 1200 N  |  A = 6 m²', W/2-80, 24);
+}
+
+function drawBridge(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#0f172a'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#475569'; cx.fillRect(20,H-50,W-40,16);
+  [[40,H-50],[W-52,H-50]].forEach(([x,y])=>{
+    cx.fillStyle = '#334155'; cx.fillRect(x,y,22,40);
+  });
+  cx.strokeStyle = '#64748b'; cx.lineWidth=2;
+  for(let x=60;x<W-60;x+=20){ cx.beginPath();cx.moveTo(x,H-50);cx.lineTo(x,H-80);cx.stroke(); }
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('G = 400000 N  |  4 ayak  |  A = 2 m²', W/2-120, 24);
+}
+
+function drawKnife(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#d1d5db';
+  cx.beginPath(); cx.moveTo(W/2-80,H-60); cx.lineTo(W/2+60,H-70); cx.lineTo(W/2+60,H-55); cx.lineTo(W/2-80,H-50); cx.closePath(); cx.fill();
+  cx.fillStyle = '#92400e'; cx.fillRect(W/2+60,H-75,30,22);
+  cx.fillStyle = '#f97316'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('G = 100 N  |  A = 5 cm²', W/2-70, 24);
+}
+
+function drawCar(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#334155'; cx.fillRect(0,H-20,W,20);
+  cx.fillStyle = '#0ea5e9';
+  cx.beginPath(); cx.roundRect(W/2-90,H-70,180,45,8); cx.fill();
+  cx.fillStyle = '#7dd3fc';
+  cx.beginPath(); cx.roundRect(W/2-60,H-90,120,30,6); cx.fill();
+  [W/2-60,W/2+60].forEach(x=>{
+    cx.fillStyle = '#1e293b'; cx.beginPath(); cx.arc(x,H-22,16,0,Math.PI*2); cx.fill();
+    cx.fillStyle = '#94a3b8'; cx.beginPath(); cx.arc(x,H-22,8,0,Math.PI*2); cx.fill();
+  });
+  cx.fillStyle = '#f97316'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('G = 3000 N  |  4 tekerlek  |  A = 150 cm²', W/2-120, 24);
+}
+
+function drawSnowShoe(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#e2e8f0'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#bfdbfe';
+  cx.fillRect(20,H-15,W-40,15);
+  cx.fillStyle = '#f97316';
+  cx.beginPath(); cx.roundRect(W/2-80,H-25,160,12,4); cx.fill();
+  cx.fillStyle = '#334155'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('G = 700 N  |  A = 2800 cm²', W/2-90, 28);
+  cx.fillStyle = '#64748b'; cx.font = '12px Exo 2';
+  cx.fillText('Kar ayakkabısı ile daha az batılır!', W/2-100, 46);
+}
+
+function drawBox(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#92400e'; cx.fillRect(W/2-50,H-70,100,55);
+  cx.fillStyle = '#a16207'; cx.fillRect(W/2-40,H-95,80,28);
+  cx.fillStyle = '#f97316'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('G1=150N üste  G2=50N kutu  A=50cm²', W/2-120, 24);
+}
+
+function drawNail(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#d97706';
+  cx.fillRect(W/2-4,H-130,8,80);
+  cx.beginPath(); cx.moveTo(W/2,H-50); cx.lineTo(W/2-3,H-40); cx.lineTo(W/2+3,H-40); cx.closePath(); cx.fill();
+  cx.fillStyle = '#94a3b8'; cx.fillRect(W/2-20,H-140,40,14);
+  cx.fillStyle = '#f97316'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('G = 800 N  |  A = 2 mm²', W/2-70, 22);
+}
+
+function drawBlock(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#475569'; cx.fillRect(W/2-80,H-90,160,75);
+  cx.fillStyle = '#64748b';
+  cx.beginPath(); cx.moveTo(W/2-80,H-90); cx.lineTo(W/2-50,H-120); cx.lineTo(W/2+110,H-120); cx.lineTo(W/2+80,H-90); cx.closePath(); cx.fill();
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('G = 500 N  |  A = 50 m²', W/2-70, 24);
+}
+
+function drawTank(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#0f172a'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#1e40af';
+  cx.fillRect(W/2-70,H-110,140,95);
+  const grad = cx.createLinearGradient(0,H-110,0,H-15);
+  grad.addColorStop(0,'rgba(56,189,248,0.3)'); grad.addColorStop(1,'rgba(30,64,175,0.8)');
+  cx.fillStyle = grad; cx.fillRect(W/2-70,H-110,140,95);
+  cx.strokeStyle = '#38bdf8'; cx.lineWidth=2;
+  cx.strokeRect(W/2-70,H-110,140,95);
+  cx.strokeStyle = '#f97316'; cx.lineWidth=1; cx.setLineDash([4,4]);
+  cx.beginPath(); cx.moveTo(W/2-70,H-50); cx.lineTo(W/2+70,H-50); cx.stroke();
+  cx.setLineDash([]);
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('h = 4 m', W/2+10, H-52);
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('d = 1000 kg/m³', W/2-120, 22);
+}
+
+function drawFluidTank(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#0f172a'; cx.fillRect(0,0,W,H);
+  const grad = cx.createLinearGradient(0,H-120,0,H-15);
+  grad.addColorStop(0,'rgba(234,179,8,0.3)'); grad.addColorStop(1,'rgba(161,98,7,0.8)');
+  cx.fillStyle = grad; cx.fillRect(W/2-70,H-120,140,105);
+  cx.strokeStyle = '#fbbf24'; cx.lineWidth=2; cx.strokeRect(W/2-70,H-120,140,105);
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('d = 800 kg/m³  |  h = 5 m', W/2-100, 22);
+}
+
+function drawDiver(id) {
+  const {cx,W,H} = ctx(id);
+  const grad = cx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#0c4a6e'); grad.addColorStop(1,'#0f172a');
+  cx.fillStyle = grad; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#bae6fd'; cx.beginPath(); cx.arc(W/2,H-40,20,0,Math.PI*2); cx.fill();
+  cx.fillStyle = '#38bdf8'; cx.fillRect(W/2-6,H-20,12,20);
+  cx.strokeStyle = '#0ea5e9'; cx.lineWidth=1; cx.setLineDash([3,3]);
+  cx.beginPath(); cx.moveTo(0,10); cx.lineTo(W,10); cx.stroke(); cx.setLineDash([]);
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 12px Exo 2';
+  cx.fillText('Yüzey', W/2-20, 22);
+  cx.fillStyle = '#f97316'; cx.font = 'bold 12px Exo 2';
+  cx.fillText('h = 30 m', W/2+30, H-36);
+}
+
+function drawMercury(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#94a3b8';
+  cx.fillRect(W/2-40,H-100,80,85);
+  const grad = cx.createLinearGradient(0,0,80,0);
+  grad.addColorStop(0,'#cbd5e1'); grad.addColorStop(0.5,'#f1f5f9'); grad.addColorStop(1,'#94a3b8');
+  cx.fillStyle = grad; cx.fillRect(W/2-38,H-98,76,83);
+  cx.strokeStyle = '#475569'; cx.lineWidth=2; cx.strokeRect(W/2-40,H-100,80,85);
+  cx.fillStyle = '#f97316'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('Cıva  d=13600  h=20cm', W/2-80, 22);
+}
+
+function drawWaterTower(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#0f172a'; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#1e40af';
+  cx.beginPath(); cx.arc(W/2,30,40,0,Math.PI*2); cx.fill();
+  cx.fillStyle = '#475569'; cx.fillRect(W/2-4,70,8,H-80); 
+  cx.strokeStyle = '#38bdf8'; cx.lineWidth=1; cx.setLineDash([4,4]);
+  cx.beginPath(); cx.moveTo(W/2+50,30); cx.lineTo(W/2+50,H-10); cx.stroke(); cx.setLineDash([]);
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 12px Exo 2';
+  cx.fillText('8 m', W/2+55, H/2);
+}
+
+function drawOilTank(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1c1917'; cx.fillRect(0,0,W,H);
+  const grad = cx.createLinearGradient(0,H-120,0,H-15);
+  grad.addColorStop(0,'rgba(250,204,21,0.4)'); grad.addColorStop(1,'rgba(161,98,7,0.9)');
+  cx.fillStyle = grad; cx.fillRect(W/2-60,H-125,120,110);
+  cx.strokeStyle = '#fbbf24'; cx.lineWidth=2; cx.strokeRect(W/2-60,H-125,120,110);
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('Zeytinyagı  d=900  h=10m', W/2-100, 22);
+}
+
+function drawAquarium(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#0c4a6e'; cx.fillRect(0,0,W,H);
+  cx.strokeStyle = '#7dd3fc'; cx.lineWidth=3;
+  cx.strokeRect(W/2-100,H-110,200,98);
+  const wgrad = cx.createLinearGradient(0,H-110,0,H-12);
+  wgrad.addColorStop(0,'rgba(56,189,248,0.2)'); wgrad.addColorStop(1,'rgba(14,165,233,0.6)');
+  cx.fillStyle = wgrad; cx.fillRect(W/2-97,H-107,194,95);
+  cx.fillStyle = '#fbbf24'; cx.beginPath(); cx.arc(W/2-30,H-60,8,0,Math.PI*2); cx.fill();
+  cx.fillStyle = '#f97316'; cx.beginPath(); cx.arc(W/2+30,H-55,6,0,Math.PI*2); cx.fill();
+  cx.fillStyle = '#fff'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('d=1000  h=60 cm', W/2-70, 22);
+}
+
+function drawDeepSea(id) {
+  const {cx,W,H} = ctx(id);
+  const grad = cx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#0369a1'); grad.addColorStop(1,'#020617');
+  cx.fillStyle = grad; cx.fillRect(0,0,W,H);
+  cx.fillStyle = 'rgba(255,255,255,0.6)';
+  for(let i=0;i<30;i++){ cx.beginPath(); cx.arc(Math.random()*W,Math.random()*H,1,0,Math.PI*2); cx.fill(); }
+  cx.fillStyle = '#7dd3fc'; cx.font = 'bold 14px Exo 2';
+  cx.fillText('Derin Deniz  h=100 m  d=1030', W/2-120, H/2);
+}
+
+function drawAlcohol(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  const grad = cx.createLinearGradient(0,H-90,0,H-15);
+  grad.addColorStop(0,'rgba(167,139,250,0.3)'); grad.addColorStop(1,'rgba(109,40,217,0.7)');
+  cx.fillStyle = grad; cx.fillRect(W/2-40,H-90,80,75);
+  cx.strokeStyle = '#a78bfa'; cx.lineWidth=2; cx.strokeRect(W/2-40,H-90,80,75);
+  cx.fillStyle = '#a78bfa'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('Alkol  d=800  h=25cm', W/2-80, 22);
+}
+
+function drawDam(id) {
+  const {cx,W,H} = ctx(id);
+  const grad = cx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#0ea5e9'); grad.addColorStop(1,'#0369a1');
+  cx.fillStyle = grad; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#475569';
+  cx.beginPath(); cx.moveTo(0,H); cx.lineTo(60,H-H*0.9); cx.lineTo(100,H-H*0.9); cx.lineTo(160,H); cx.closePath(); cx.fill();
+  cx.fillStyle = '#fff'; cx.font = 'bold 14px Exo 2';
+  cx.fillText('Baraj  h=50 m  d=1000', W/2-90, H/2);
+}
+
+function drawOpenAir(id) {
+  const {cx,W,H} = ctx(id);
+  const grad = cx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#0ea5e9'); grad.addColorStop(1,'#1e293b');
+  cx.fillStyle = grad; cx.fillRect(0,0,W,H);
+  // clouds
+  cx.fillStyle = 'rgba(255,255,255,0.8)';
+  [[W/2-80,30],[W/2+20,20],[W/2-20,50]].forEach(([x,y])=>{
+    cx.beginPath(); cx.arc(x,y,18,0,Math.PI*2); cx.fill();
+    cx.beginPath(); cx.arc(x+20,y+5,14,0,Math.PI*2); cx.fill();
+  });
+  // ground
+  cx.fillStyle = '#475569'; cx.fillRect(0,H-20,W,20);
+  // arrows down (pressure)
+  cx.strokeStyle = '#fbbf24'; cx.lineWidth=2;
+  for(let x=W/2-60;x<=W/2+60;x+=30){
+    cx.beginPath(); cx.moveTo(x,H-80); cx.lineTo(x,H-40);
+    cx.lineTo(x-5,H-50); cx.moveTo(x,H-40); cx.lineTo(x+5,H-50); cx.stroke();
+  }
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('Açık Hava Basıncı = ? cmHg', W/2-90, H-22);
+}
+
+function drawAtmosphere(id) {
+  const {cx,W,H} = ctx(id);
+  const grad = cx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#020617'); grad.addColorStop(0.4,'#0c4a6e'); grad.addColorStop(1,'#0ea5e9');
+  cx.fillStyle = grad; cx.fillRect(0,0,W,H);
+  cx.fillStyle = '#fff';
+  for(let i=0;i<40;i++){ cx.beginPath(); cx.arc(Math.random()*W,Math.random()*(H*0.4),1,0,Math.PI*2); cx.fill(); }
+  cx.fillStyle = '#7dd3fc'; cx.font = 'bold 14px Exo 2';
+  cx.fillText('1 atm = ? Pa', W/2-50, H/2);
+  cx.fillStyle = '#38bdf8'; cx.font = '12px Exo 2';
+  cx.fillText('Atmosferin agırlıgından kaynaklanan basınç', W/2-130, H/2+20);
+}
+
+function drawTorricelli(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  // cıva kabı
+  cx.fillStyle = '#94a3b8'; cx.fillRect(W/2-80,H-25,160,18);
+  // tüp
+  cx.strokeStyle = '#cbd5e1'; cx.lineWidth=3;
+  cx.beginPath(); cx.moveTo(W/2-8,H-25); cx.lineTo(W/2-8,H-130); cx.lineTo(W/2+8,H-130); cx.lineTo(W/2+8,H-25); cx.stroke();
+  // cıva içinde
+  cx.fillStyle = '#d1d5db'; cx.fillRect(W/2-5,H-100,10,75);
+  // vakum
+  cx.fillStyle = 'rgba(0,0,0,0.5)'; cx.fillRect(W/2-5,H-128,10,30);
+  cx.fillStyle = '#a78bfa'; cx.font = 'bold 11px Exo 2'; cx.fillText('VAKUM',W/2+12,H-110);
+  // ok ve ölçü
+  cx.strokeStyle = '#f97316'; cx.lineWidth=1; cx.setLineDash([3,3]);
+  cx.beginPath(); cx.moveTo(W/2+14,H-100); cx.lineTo(W/2+50,H-100); cx.stroke();
+  cx.beginPath(); cx.moveTo(W/2+14,H-25); cx.lineTo(W/2+50,H-25); cx.stroke(); cx.setLineDash([]);
+  cx.strokeStyle = '#f97316'; cx.lineWidth=2;
+  cx.beginPath(); cx.moveTo(W/2+45,H-100); cx.lineTo(W/2+45,H-25); cx.stroke();
+  cx.fillStyle = '#f97316'; cx.font = 'bold 12px Exo 2'; cx.fillText('? cm',W/2+50,H-58);
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 12px Exo 2'; cx.fillText('Cıva',W/2-40,H-55);
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 12px Exo 2'; cx.fillText('Torricelli Deneyi',W/2-60,16);
+}
+
+function drawMountain(id) {
+  const {cx,W,H} = ctx(id);
+  const grad = cx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#020617'); grad.addColorStop(1,'#1e40af');
+  cx.fillStyle = grad; cx.fillRect(0,0,W,H);
+  // mountain
+  cx.fillStyle = '#475569';
+  cx.beginPath(); cx.moveTo(W/2-120,H); cx.lineTo(W/2,H-110); cx.lineTo(W/2+120,H); cx.closePath(); cx.fill();
+  // snow
+  cx.fillStyle = '#f1f5f9';
+  cx.beginPath(); cx.moveTo(W/2,H-110); cx.lineTo(W/2-25,H-75); cx.lineTo(W/2+25,H-75); cx.closePath(); cx.fill();
+  // arrows getting smaller
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 11px Exo 2';
+  cx.fillText('P yüksek', 20, H-15);
+  cx.fillStyle = '#94a3b8'; cx.font = '10px Exo 2';
+  cx.fillText('P düsük', W/2-18, H-90);
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('Yükseldikçe basınç ne olur?', W/2-100, 22);
+}
+
+function drawManometer1(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  // U tüp
+  cx.strokeStyle = '#94a3b8'; cx.lineWidth=3;
+  cx.beginPath();
+  cx.moveTo(W/2-40,H-120); cx.lineTo(W/2-40,H-30);
+  cx.arc(W/2,H-30,40,Math.PI,0,false);
+  cx.lineTo(W/2+40,H-120); cx.stroke();
+  // cıva seviyeleri - sag yüksek
+  cx.fillStyle = '#d1d5db';
+  cx.fillRect(W/2-37,H-70,34,42);
+  cx.fillRect(W/2+3,H-90,34,62);
+  cx.fillStyle = '#a78bfa'; cx.font = 'bold 11px Exo 2';
+  cx.fillText('Gaz',W/2-55,H-100);
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 11px Exo 2';
+  cx.fillText('+20 cmHg',W/2+42,H-80);
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 12px Exo 2';
+  cx.fillText('Mutlak basınç = ?', W/2-55, 22);
+}
+
+function drawManometer2(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  cx.strokeStyle = '#94a3b8'; cx.lineWidth=3;
+  cx.beginPath();
+  cx.moveTo(W/2-40,H-120); cx.lineTo(W/2-40,H-30);
+  cx.arc(W/2,H-30,40,Math.PI,0,false);
+  cx.lineTo(W/2+40,H-120); cx.stroke();
+  cx.fillStyle = '#d1d5db';
+  cx.fillRect(W/2-37,H-80,34,52); // sol = 20cm
+  cx.fillRect(W/2+3,H-70,34,42); // sag = 10cm
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 11px Exo 2';
+  cx.fillText('20cm',W/2-55,H-82);
+  cx.fillText('10cm',W/2+44,H-72);
+  cx.fillStyle = '#a78bfa'; cx.font = 'bold 11px Exo 2';
+  cx.fillText('Gaz →',W/2-70,H-105);
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 12px Exo 2';
+  cx.fillText('Gaz basıncı = ?', W/2-50, 22);
+}
+
+function drawUnitConvert(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#0f172a'; cx.fillRect(0,0,W,H);
+  // sadece atm goster, diger birimler ?
+  const units = [['1 atm','#f97316'],['? cmHg','#38bdf8'],['? Pa','#a78bfa'],['? mmHg','#22c55e']];
+  units.forEach(([u,c],i)=>{
+    const x = (i%2)*(W/2)+W/4, y = i<2 ? H/3 : H*2/3;
+    cx.fillStyle = c+'33'; cx.beginPath(); cx.roundRect(x-55,y-18,110,36,8); cx.fill();
+    cx.strokeStyle = c; cx.lineWidth=1.5; cx.stroke();
+    cx.fillStyle = c; cx.font = 'bold 14px Exo 2'; cx.textAlign='center'; cx.fillText(u,x,y+5); cx.textAlign='left';
+  });
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 12px Exo 2'; cx.textAlign='center';
+  cx.fillText('Basınç Birimleri Dönüsümü', W/2, 20); cx.textAlign='left';
+}
+
+function drawWaterBarometer(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  // su sütunu (çok uzun)
+  cx.fillStyle = '#0ea5e9'; cx.fillRect(W/2-10,H-130,20,115);
+  cx.strokeStyle = '#38bdf8'; cx.lineWidth=2; cx.strokeRect(W/2-10,H-130,20,115);
+  // ölçü
+  cx.strokeStyle = '#fbbf24'; cx.lineWidth=1; cx.setLineDash([3,3]);
+  cx.beginPath(); cx.moveTo(W/2+12,H-130); cx.lineTo(W/2+60,H-130); cx.stroke();
+  cx.beginPath(); cx.moveTo(W/2+12,H-15);  cx.lineTo(W/2+60,H-15);  cx.stroke(); cx.setLineDash([]);
+  cx.strokeStyle = '#fbbf24'; cx.lineWidth=2;
+  cx.beginPath(); cx.moveTo(W/2+55,H-130); cx.lineTo(W/2+55,H-15); cx.stroke();
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 12px Exo 2'; cx.fillText('? m',W/2+58,H-68);
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 12px Exo 2'; cx.fillText('Su ile barometre',W/2-110,20);
+  cx.fillStyle = '#94a3b8'; cx.font = '11px Exo 2'; cx.fillText('(cıva d=13600, su d=1000)',W/2-110,36);
+}
+
+function drawVacuum(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  // tüp
+  cx.strokeStyle = '#cbd5e1'; cx.lineWidth=3;
+  cx.beginPath(); cx.moveTo(W/2-12,H-20); cx.lineTo(W/2-12,H-130); cx.lineTo(W/2+12,H-130); cx.lineTo(W/2+12,H-20); cx.stroke();
+  // cıva
+  cx.fillStyle = '#cbd5e1'; cx.fillRect(W/2-9,H-90,18,72);
+  // vakum bölgesi
+  cx.fillStyle = '#020617'; cx.fillRect(W/2-9,H-128,18,40);
+  cx.strokeStyle = '#a78bfa'; cx.lineWidth=1; cx.strokeRect(W/2-9,H-128,18,40);
+  cx.fillStyle = '#a78bfa'; cx.font = 'bold 11px Exo 2'; cx.textAlign='center';
+  cx.fillText('VAKUM', W/2, H-105);
+  cx.textAlign='left';
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('Tüp üstü basıncı = ?', W/2-80, 22);
+}
+
+function drawManometer3(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  cx.strokeStyle = '#94a3b8'; cx.lineWidth=3;
+  cx.beginPath();
+  cx.moveTo(W/2-40,H-120); cx.lineTo(W/2-40,H-30);
+  cx.arc(W/2,H-30,40,Math.PI,0,false);
+  cx.lineTo(W/2+40,H-120); cx.stroke();
+  // sol yüksek (gaz basıncı düşük)
+  cx.fillStyle = '#d1d5db';
+  cx.fillRect(W/2-37,H-90,34,62); // sol = yüksek
+  cx.fillRect(W/2+3,H-60,34,32);  // sag = alçak
+  cx.fillStyle = '#a78bfa'; cx.font = 'bold 11px Exo 2';
+  cx.fillText('Gaz',W/2-55,H-100);
+  cx.fillStyle = '#ef4444'; cx.font = 'bold 11px Exo 2';
+  cx.fillText('-30 cmHg',W/2+42,H-50);
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 12px Exo 2';
+  cx.fillText('Gaz basıncı = ?', W/2-50, 22);
+}
+
+function drawOilTorricelli(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  // cıva tüpü (sol, kısa)
+  cx.strokeStyle = '#cbd5e1'; cx.lineWidth=3;
+  cx.beginPath(); cx.moveTo(W/2-80,H-20); cx.lineTo(W/2-80,H-120); cx.lineTo(W/2-60,H-120); cx.lineTo(W/2-60,H-20); cx.stroke();
+  cx.fillStyle = '#d1d5db'; cx.fillRect(W/2-77,H-95,14,75); // cıva 76cm
+  cx.fillStyle = '#94a3b8'; cx.font = '11px Exo 2'; cx.textAlign='center';
+  cx.fillText('Cıva', W/2-70, H-100);
+  cx.fillText('76 cm', W/2-70, H-18);
+  // yag tüpü (sag, uzun)
+  cx.strokeStyle = '#fbbf24'; cx.lineWidth=3;
+  cx.beginPath(); cx.moveTo(W/2+40,H-20); cx.lineTo(W/2+40,H-145); cx.lineTo(W/2+60,H-145); cx.lineTo(W/2+60,H-20); cx.stroke();
+  const oilgrad = cx.createLinearGradient(0,0,0,H);
+  oilgrad.addColorStop(0,'rgba(250,204,21,0.8)'); oilgrad.addColorStop(1,'rgba(161,98,7,0.9)');
+  cx.fillStyle = oilgrad; cx.fillRect(W/2+43,H-138,14,118); // yag çok uzun
+  cx.fillStyle = '#fbbf24'; cx.font = '11px Exo 2';
+  cx.fillText('Yag', W/2+50, H-142);
+  cx.fillText('Çok uzun!', W/2+50, H-18);
+  cx.fillStyle = '#38bdf8'; cx.font = 'bold 12px Exo 2'; cx.textAlign='left';
+  cx.fillText('Hafif sıvı → daha uzun sütun', 10, 18);
+}
+
+function drawDeepPressure(id) {
+  const {cx,W,H} = ctx(id);
+  const grad = cx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#38bdf8'); grad.addColorStop(1,'#0c4a6e');
+  cx.fillStyle = grad; cx.fillRect(0,0,W,H);
+  // ok yukarıda küçük
+  cx.strokeStyle = 'rgba(255,255,255,0.5)'; cx.lineWidth=2;
+  cx.beginPath(); cx.moveTo(W/2,20); cx.lineTo(W/2,45); cx.stroke();
+  cx.fillStyle = 'rgba(255,255,255,0.5)'; cx.font = '11px Exo 2'; cx.textAlign='center';
+  cx.fillText('Az basınç', W/2, 16);
+  // ok aşağıda büyük
+  cx.strokeStyle = '#fff'; cx.lineWidth=4;
+  cx.beginPath(); cx.moveTo(W/2,H-60); cx.lineTo(W/2,H-20); cx.stroke();
+  cx.beginPath(); cx.moveTo(W/2-8,H-32); cx.lineTo(W/2,H-18); cx.lineTo(W/2+8,H-32); cx.stroke();
+  cx.fillStyle = '#fff'; cx.font = 'bold 12px Exo 2';
+  cx.fillText('Çok basınç', W/2, H-65);
+  // dalgıç
+  cx.fillStyle = '#bae6fd'; cx.beginPath(); cx.arc(W/2,H/2,16,0,Math.PI*2); cx.fill();
+  cx.fillStyle = '#0ea5e9'; cx.fillRect(W/2-5,H/2+14,10,16);
+  cx.textAlign='left';
+}
+
+function drawBarometer(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  // barometre gövdesi (daire kadran)
+  cx.strokeStyle = '#94a3b8'; cx.lineWidth=4;
+  cx.beginPath(); cx.arc(W/2, H/2+10, 55, Math.PI, 0, false); cx.stroke();
+  cx.strokeStyle = '#475569'; cx.lineWidth=2;
+  cx.beginPath(); cx.arc(W/2, H/2+10, 55, 0, Math.PI, false); cx.stroke();
+  // ibre
+  cx.strokeStyle = '#f97316'; cx.lineWidth=3;
+  cx.beginPath(); cx.moveTo(W/2, H/2+10); cx.lineTo(W/2-30, H/2-30); cx.stroke();
+  cx.fillStyle = '#f97316'; cx.beginPath(); cx.arc(W/2,H/2+10,6,0,Math.PI*2); cx.fill();
+  // yazılar
+  cx.fillStyle = '#94a3b8'; cx.font = '10px Exo 2'; cx.textAlign='center';
+  cx.fillText('Düşük', W/2-48, H/2+14);
+  cx.fillText('Yüksek', W/2+48, H/2+14);
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 13px Exo 2';
+  cx.fillText('BAROMETRE', W/2, 20);
+  cx.fillStyle = '#38bdf8'; cx.font = '12px Exo 2';
+  cx.fillText('Açık hava basıncını ölçer', W/2, H-10);
+  cx.textAlign='left';
+}
+
+function drawWaterVsMercury(id) {
+  const {cx,W,H} = ctx(id);
+  cx.fillStyle = '#1e293b'; cx.fillRect(0,0,W,H);
+  // cıva tüpü (sol)
+  cx.strokeStyle = '#cbd5e1'; cx.lineWidth=2;
+  cx.beginPath(); cx.moveTo(W/2-90,H-15); cx.lineTo(W/2-90,H-100); cx.lineTo(W/2-70,H-100); cx.lineTo(W/2-70,H-15); cx.stroke();
+  cx.fillStyle = '#d1d5db'; cx.fillRect(W/2-87,H-90,14,75);
+  cx.fillStyle = '#94a3b8'; cx.font = '10px Exo 2'; cx.textAlign='center';
+  cx.fillText('Cıva', W/2-80, H-94);
+  cx.fillText('76 cm', W/2-80, H-10);
+  // su tüpü (sag, çok uzun - simgesel)
+  cx.strokeStyle = '#38bdf8'; cx.lineWidth=2;
+  cx.beginPath(); cx.moveTo(W/2+30,H-15); cx.lineTo(W/2+30,H-148); cx.lineTo(W/2+50,H-148); cx.lineTo(W/2+50,H-15); cx.stroke();
+  cx.fillStyle = 'rgba(56,189,248,0.6)'; cx.fillRect(W/2+33,H-140,14,125);
+  cx.fillStyle = '#38bdf8'; cx.font = '10px Exo 2';
+  cx.fillText('Su', W/2+40, H-150);
+  cx.fillText('~1000 cm!', W/2+40, H-10);
+  // vs yazısı
+  cx.fillStyle = '#fbbf24'; cx.font = 'bold 14px Exo 2';
+  cx.fillText('VS', W/2-10, H/2+5);
+  cx.fillStyle = '#f97316'; cx.font = 'bold 11px Exo 2';
+  cx.fillText('Su çok hafif →', 10, 18);
+  cx.fillText('çok daha uzun sütun', 10, 32);
+  cx.textAlign='left';
+}
+
+// ── Rendering ─────────────────────────────────────────────
+function getFilteredList() {
+  if (currentFilter === 'all') return questions.map((_,i)=>i);
+  return questions.map((_,i)=>i).filter(i=>questions[i].cat===currentFilter);
+}
+
+function filterCategory(cat) {
+  currentFilter = cat;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+  currentQ = 0;
+  filtered = getFilteredList();
+  renderQ();
+}
+
+function renderQ() {
+  const idx = filtered[currentQ];
+  const q = questions[idx];
+
+  document.getElementById('qCard').className = 'question-card ' + q.cat;
+  document.getElementById('qBadge').className = 'q-badge ' + q.cat;
+  document.getElementById('qBadge').textContent = q.badge;
+  document.getElementById('qNum').textContent = `Soru ${currentQ+1} / ${filtered.length}`;
+  document.getElementById('qText').textContent = q.text;
+
+  // Progress
+  const pct = Math.round(((currentQ) / filtered.length) * 100);
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('progressText').textContent = `Soru ${currentQ+1} / ${filtered.length}`;
+  document.getElementById('progressPct').textContent = pct + '%';
+
+  // Next button color
+  const nb = document.getElementById('nextBtn');
+  nb.className = 'nav-btn next ' + q.cat;
+
+  // Draw visual
+  setTimeout(()=>{ q.draw('qCanvas'); }, 30);
+
+  // Options
+  const wrap = document.getElementById('optionsWrap');
+  wrap.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.textContent = opt;
+    btn.onclick = () => selectAnswer(i);
+    if (answers[idx] !== null) {
+      btn.disabled = true;
+      if (i === q.answer) btn.classList.add('correct');
+      else if (i === answers[idx]) btn.classList.add('wrong');
+    }
+    wrap.appendChild(btn);
+  });
+
+  // Feedback
+  const fb = document.getElementById('feedback');
+  fb.className = 'feedback';
+  if (answers[idx] !== null) {
+    const isCorrect = answers[idx] === q.answer;
+    fb.className = 'feedback ' + (isCorrect ? 'correct' : 'wrong');
+    fb.textContent = (isCorrect ? '✅ Doğru! ' : '❌ Yanlış. ') + q.explain;
+  }
+
+  // Scores
+  document.getElementById('scoreCorrect').textContent = correct;
+  document.getElementById('scoreWrong').textContent = wrong;
+}
+
+function selectAnswer(i) {
+  const idx = filtered[currentQ];
+  if (answers[idx] !== null) return;
+  answers[idx] = i;
+  const q = questions[idx];
+  if (i === q.answer) correct++; else wrong++;
+  renderQ();
+}
+
+function nextQ() {
+  if (currentQ < filtered.length - 1) {
+    currentQ++;
+    renderQ();
+  } else {
+    showResult();
+  }
+}
+
+function prevQ() {
+  if (currentQ > 0) { currentQ--; renderQ(); }
+}
+
+function showResult() {
+  document.getElementById('quiz-area').classList.add('hidden');
+  const rs = document.getElementById('resultScreen');
+  rs.classList.add('show');
+  const total = filtered.length;
+  const pct = Math.round((correct/total)*100);
+  document.getElementById('rCorrect').textContent = correct;
+  document.getElementById('rWrong').textContent = wrong;
+  document.getElementById('rPct').textContent = pct + '%';
+
+  let emoji = '😞', title = 'Tekrar Dene!';
+  if (pct >= 90) { emoji='🏆'; title='Mükemmel!'; }
+  else if (pct >= 70) { emoji='🎉'; title='Çok İyi!'; }
+  else if (pct >= 50) { emoji='👍'; title='Fena Değil!'; }
+  document.getElementById('resultEmoji').textContent = emoji;
+  document.getElementById('resultTitle').textContent = title;
+  document.getElementById('resultSub').textContent = `${total} sorudan ${correct} doğru yaptın`;
+
+  // Category breakdown
+  const cats = {solid:{n:'Katı',c:0,t:0},liquid:{n:'Sıvı',c:0,t:0},gas:{n:'Gaz',c:0,t:0}};
+  filtered.forEach(i=>{
+    const q = questions[i];
+    cats[q.cat].t++;
+    if (answers[i] === q.answer) cats[q.cat].c++;
+  });
+  const bd = document.getElementById('catBreakdown');
+  bd.innerHTML = Object.values(cats).map(c=>c.t>0?`<div class="cat-stat"><div class="cat-name">${c.n}</div>${c.c}/${c.t}</div>`:'').join('');
+}
+
+function restart() {
+  answers = new Array(questions.length).fill(null);
+  correct = 0; wrong = 0; currentQ = 0;
+  filtered = getFilteredList();
+  document.getElementById('quiz-area').classList.remove('hidden');
+  document.getElementById('resultScreen').classList.remove('show');
+  renderQ();
+}
+
+// Init
+renderQ();
+</script>
+
+<div style="text-align:center; margin-top:40px; padding: 16px; border-top: 1px solid #1e293b;">
+  <p style="font-family:'Exo 2',sans-serif; font-size:13px; color:#475569; letter-spacing:1px;">
+    9/B · No: 749 &nbsp;|&nbsp; <span style="color:#a78bfa; font-weight:700;">Kayra Erdem</span> &nbsp;|&nbsp; Fen Bilimleri Basınç Projesi
+  </p>
+</div>
+
+</body>
+</html>
